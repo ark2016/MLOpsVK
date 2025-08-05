@@ -1,0 +1,5 @@
+outs:
+- md5: 5413d6ba989b2070b49349249f6d36cd
+  size: 802822678
+  hash: md5
+  path: simple_model.onnx

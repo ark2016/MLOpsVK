@@ -1,0 +1,18 @@
+FROM python:3.12-slim
+
+WORKDIR /workdir
+# Устанавливаем необходимые инструменты (git, build-essential)
+RUN apt-get update && apt-get install -y \
+    git \
+    build-essential \
+ && rm -rf /var/lib/apt/lists/*
+ 
+# Копируем requirements.txt (убедитесь, что в нем указан mlflow)
+COPY requirements.txt requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Создаём каталог /mlflow и даём ему разрешения для записи
+RUN mkdir -p /mlflow && chmod -R 777 /mlflow
+
+# По умолчанию контейнер будет запускать команду, указанную в docker-compose
+CMD ["mlflow", "server"]

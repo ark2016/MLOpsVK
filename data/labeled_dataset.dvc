@@ -1,0 +1,6 @@
+outs:
+- md5: 36cd31f610f6e21077a321bf25e98953.dir
+  size: 1297364
+  nfiles: 643
+  hash: md5
+  path: labeled_dataset

@@ -1,13 +1,14 @@
+# Игнорируем виртуальное окружение
+.venv/
+.dz3_env/
+.dz4_env/
+.vit_env/
+# Игнорируем файлы DVC, если они не нужны в Git
+
+!notebooks/eda_notebook_dz1.ipynb.dvc
+!data/urls_hw3.parquet.dvc
+!notebooks/eda_notebook_dz3.ipynb.dvc
+
 .env
-res.log
-scripts
-.dz3_env
-.dz4_env
-.venv
-.vit_env
-data
-docker_compose
-mlruns
-notebooks
-results
-src
+
+mlruns/

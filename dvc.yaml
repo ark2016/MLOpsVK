@@ -1,0 +1,34 @@
+stages:
+  preprocess:
+    cmd: python scripts/preprocess.py data/mlops_url_dataset.csv data/processed_dataset.csv
+    deps:
+      - data/mlops_url_dataset.csv
+      - scripts/preprocess.py
+    outs:
+      - data/processed_dataset.csv
+
+  zero_shot:
+    cmd: python scripts/zero_shot.py data/processed_dataset.csv data/annotated_dataset.csv data/ru_ecomm_tree_category.json
+    deps:
+      - data/processed_dataset.csv
+      - scripts/zero_shot.py
+      - data/ru_ecomm_tree_category.json
+    outs:
+      - data/annotated_dataset.csv
+
+  train:
+    cmd: python scripts/train.py data/annotated_dataset.csv models/model.pkl
+    deps:
+      - data/annotated_dataset.csv
+      - scripts/train.py
+    outs:
+      - models/model.pkl
+
+  validate:
+    cmd: python scripts/validate.py data/annotated_dataset.csv models/model.pkl results/validation.csv
+    deps:
+      - data/annotated_dataset.csv
+      - models/model.pkl
+      - scripts/validate.py
+    outs:
+      - results/validation.csv

@@ -3,3 +3,5 @@
 ['remote "external-s3"']
     url = s3://a.lebedev/product-labels
     endpointurl = https://minio.v-efimov.tech
+    access_key_id = SWSfFjC5RtchNOHf0D1d
+    secret_access_key = qdRnuGWXAKwf9rqtwTN8oszRENsnaGacVdy9I4xo

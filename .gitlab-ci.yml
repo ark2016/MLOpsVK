@@ -1,0 +1,65 @@
+stages:
+  - lint
+  - test
+  - build
+  - deploy
+
+variables:
+  MODEL_SERVICE_IMAGE: ${CI_REGISTRY_IMAGE}/model_service:${CI_COMMIT_SHORT_SHA}
+
+lint:
+  stage: lint
+  image: python:3.11-slim
+  script:
+    - pip install flake8 black
+    # Сначала форматируем код автоматически
+    - black --check src/ || black src/
+    # Затем проверяем линтером с нашими настройками
+    - flake8 src/
+  rules:
+    - if: '$CI_PIPELINE_SOURCE != "merge_request_event"'
+      when: always
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: manual
+      allow_failure: false
+
+test:
+  stage: test
+  image: python:3.11-slim
+  script:
+    - apt-get update && apt-get install -y --no-install-recommends git build-essential
+    - pip install -r requirements.txt
+    - pip install pytest fastapi httpx beautifulsoup4 transformers
+    - python -m pytest tests/unit/test_basic.py -v
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: always
+
+build_model_image:
+  stage: build
+  image: quay.io/buildah/stable:latest
+  variables:
+    STORAGE_DRIVER: vfs
+    BUILDAH_FORMAT: docker
+    FQ_IMAGE_NAME: "${CI_REGISTRY_IMAGE}/model_service:${CI_COMMIT_SHORT_SHA}"
+  before_script:
+    - buildah login -u "$CI_REGISTRY_USER" -p "$CI_JOB_TOKEN" $CI_REGISTRY
+  script:
+    - cp src/dz5/Dockerfile.model Dockerfile
+    - cp src/dz5/model_service.py .
+    - cp data/ru_ecomm_tree_category.json .
+    - buildah build -t $FQ_IMAGE_NAME .
+    - buildah push $FQ_IMAGE_NAME
+  rules:
+    - if: $CI_COMMIT_BRANCH == "master"
+
+deploy-model:
+  stage: deploy
+  image: alpine:latest
+  script:
+    - echo "Модель успешно опубликована $MODEL_SERVICE_IMAGE"
+    - echo "Обновление контейнера модели с новым образом"
+  rules:
+    - if: $CI_COMMIT_BRANCH == "master"
+  needs:
+    - build_model_image

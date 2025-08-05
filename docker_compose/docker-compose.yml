@@ -1,0 +1,249 @@
+services:
+  db:
+    image: postgres:13-alpine
+    container_name: postgres
+    environment:
+      POSTGRES_DB: labelstudio
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:latest
+    container_name: redis
+    ports:
+      - "6379:6379"
+
+  # semantic_search:
+  #   build:
+  #     context: ..
+  #     dockerfile: src/dz3/Dockerfile
+  #   container_name: semantic_search
+  #   ports:
+  #     - "5000:5000"
+  #   depends_on:
+  #     - redis
+
+  mlflow:
+    build:
+      context: .
+      dockerfile: Dockerfile_mlflow
+    container_name: mlflow
+    environment:
+      AWS_ACCESS_KEY_ID: minio_admin
+      AWS_SECRET_ACCESS_KEY: minio_password
+      MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+    volumes:
+      - mlflow-data:/mlflow
+    ports:
+      - "5001:5000"  # MLflow будет доступен на порту 5001
+    command: mlflow server --backend-store-uri sqlite:////mlflow/mlflow.db --default-artifact-root s3://mlflow/ --host 0.0.0.0
+
+  minio:
+    image: minio/minio:latest
+    platform: linux/arm64
+    container_name: minio
+    environment:
+      MINIO_ROOT_USER: minio_admin
+      MINIO_ROOT_PASSWORD: minio_password
+      MINIO_BROWSER_REDIRECT_URL: http://localhost:9090
+    volumes:
+      - minio-data:/data
+    ports:
+      - "9000:9000"
+      - "9090:9090"
+    command: server /data --address ":9000" --console-address ":9090"
+
+  label_studio:
+    image: heartexlabs/label-studio:latest
+    container_name: label_studio
+    depends_on:
+      - db
+      - minio
+    environment:
+      DJANGO_DB: default
+      POSTGRE_NAME: labelstudio
+      POSTGRE_USER: postgres
+      POSTGRE_PASSWORD: postgres
+      POSTGRE_PORT: 5432
+      POSTGRE_HOST: db
+      MINIO_ACCESS_KEY: minio_admin
+      MINIO_SECRET_KEY: minio_password
+    volumes:
+      - labelstudio-data:/label-studio/data
+    ports:
+      - "8080:8080"
+
+  model_service:
+    build:
+      context: ..
+      dockerfile: src/dz5/Dockerfile.model
+    container_name: model_service
+    volumes:
+      - ../data/ru_ecomm_tree_category.json:/app/ru_ecomm_tree_category.json
+    ports:
+      - "8001:8001"
+
+  business_service:
+    build:
+      context: ..
+      dockerfile: src/dz5/Dockerfile.business
+    container_name: business_service
+    env_file:
+      - ../scripts/.env        # здесь относительный путь к вашему файлу, git‑ignored
+    environment:
+      - MODEL_SERVICE_URL=http://model_service:8001
+    ports:
+      - "8000:8000"
+    depends_on:
+      - model_service
+
+  triton:
+    build:
+      context: ../src/dz6
+      dockerfile: Dockerfile.triton
+    container_name: triton
+    environment:
+      - MINIO_HOST=minio
+      - MINIO_PORT=9000
+      - MINIO_ACCESS_KEY=minio_admin
+      - MINIO_SECRET_KEY=minio_password
+      - MODEL_BUCKET=image-classifier-repo
+      - MODEL_PREFIX=standalone/vit/1/
+    ports:
+      - "9900:8000"  # HTTP API
+      - "9901:8001"  # gRPC API
+      - "9902:8002"  # Metrics
+    depends_on:
+      - minio
+
+  # Airflow служебная БД PostgreSQL
+  postgres-airflow:
+    image: postgres:13
+    container_name: postgres-airflow
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - postgres-airflow-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 10s
+      retries: 5
+      start_period: 5s
+    restart: always
+
+  # Базовые настройки для сервисов Airflow
+  airflow-init:
+    image: apache/airflow:2.10.5
+    container_name: airflow-init
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        mkdir -p /opt/airflow/dags /opt/airflow/logs /opt/airflow/plugins /opt/airflow/config
+        chown -R "50000:0" /opt/airflow
+        exec /entrypoint airflow version
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres-airflow/airflow
+      AIRFLOW__CORE__FERNET_KEY: 'NAwjwhQy_rd3jVqvMDz2LZ8UWylHBlGeRCOaQGCK9Ec='
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'
+      AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+      _AIRFLOW_DB_MIGRATE: 'true'
+      _AIRFLOW_WWW_USER_CREATE: 'true'
+      _AIRFLOW_WWW_USER_USERNAME: airflow
+      _AIRFLOW_WWW_USER_PASSWORD: airflow
+    volumes:
+      - ../src/dz7/airflow/dags:/opt/airflow/dags
+      - ./airflow/logs:/opt/airflow/logs
+      - ./airflow/plugins:/opt/airflow/plugins
+      - ./airflow/config:/opt/airflow/config
+    user: "0:0"
+    depends_on:
+      postgres-airflow:
+        condition: service_healthy
+
+  # Airflow веб-сервер
+  airflow-webserver:
+    image: apache/airflow:2.10.5
+    container_name: airflow-webserver
+    command: webserver
+    ports:
+      - "8090:8080"  # На порту 8090, так как 8080 занят label-studio
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres-airflow/airflow
+      AIRFLOW__CORE__FERNET_KEY: 'NAwjwhQy_rd3jVqvMDz2LZ8UWylHBlGeRCOaQGCK9Ec='
+      AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+      AIRFLOW__API__AUTH_BACKENDS: 'airflow.api.auth.backend.basic_auth'
+      AIRFLOW_CONN_MINIO_DEFAULT: '{"conn_type": "s3", "login": "minio_admin", "password": "minio_password", "host": "http://minio:9000", "extra": {"endpoint_url": "http://minio:9000", "aws_access_key_id": "minio_admin", "aws_secret_access_key": "minio_password"}}'
+      _PIP_ADDITIONAL_REQUIREMENTS: "apache-airflow-providers-amazon boto3 requests"
+    volumes:
+      - ../src/dz7/airflow/dags:/opt/airflow/dags
+      - ./airflow/logs:/opt/airflow/logs
+      - ./airflow/plugins:/opt/airflow/plugins
+      - ./airflow/config:/opt/airflow/config
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: always
+    depends_on:
+      - airflow-init
+      - postgres-airflow
+      - minio
+
+  # Airflow планировщик
+  airflow-scheduler:
+    image: apache/airflow:2.10.5
+    container_name: airflow-scheduler
+    command: scheduler
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres-airflow/airflow
+      AIRFLOW__CORE__FERNET_KEY: 'NAwjwhQy_rd3jVqvMDz2LZ8UWylHBlGeRCOaQGCK9Ec='
+      AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+      AIRFLOW_CONN_MINIO_DEFAULT: '{"conn_type": "s3", "login": "minio_admin", "password": "minio_password", "host": "http://minio:9000", "extra": {"endpoint_url": "http://minio:9000", "aws_access_key_id": "minio_admin", "aws_secret_access_key": "minio_password"}}'
+      _PIP_ADDITIONAL_REQUIREMENTS: "apache-airflow-providers-amazon boto3 requests"
+    volumes:
+      - ../src/dz7/airflow/dags:/opt/airflow/dags
+      - ./airflow/logs:/opt/airflow/logs
+      - ./airflow/plugins:/opt/airflow/plugins
+      - ./airflow/config:/opt/airflow/config
+    healthcheck:
+      test: ["CMD-SHELL", 'airflow jobs check --job-type SchedulerJob --hostname "$${HOSTNAME}"']
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: always
+    depends_on:
+      - airflow-init
+      - postgres-airflow
+      - minio
+      - model_service
+
+  # Сервис для генерации тестовых данных
+  data-generator:
+    image: python:3.9-slim
+    container_name: data-generator
+    volumes:
+      - ../src/dz7/data-generator:/app/generator
+    command: /bin/sh -c "pip install boto3 minio && python /app/generator/generator.py"
+    depends_on:
+      - minio
+
+volumes:
+  postgres-data:
+  redis-data:
+  minio-data:
+  labelstudio-data:
+  mlflow-data:
+  postgres-airflow-data:

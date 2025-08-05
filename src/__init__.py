@@ -1,0 +1,1 @@
+from .parser import parse_product_info

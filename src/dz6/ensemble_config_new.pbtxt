@@ -1,0 +1,36 @@
+name: "vit_ensemble.ensemble"
+platform: "ensemble"
+max_batch_size: 8
+
+input [
+  {
+    name: "ensemble_image"
+    data_type: TYPE_FP32
+    dims: [ 3, 224, 224 ]
+  }
+]
+
+output [
+  {
+    name: "ensemble_output"
+    data_type: TYPE_FP32
+    dims: [ 1000 ]
+  }
+]
+
+ensemble_scheduling {
+  step [
+    {
+      model_name: "vit.onnxruntime_onnx"
+      model_version: -1
+      input_map {
+        key: "pixel_values"
+        value: "ensemble_image"
+      }
+      output_map {
+        key: "logits"
+        value: "ensemble_output"
+      }
+    }
+  ]
+} 

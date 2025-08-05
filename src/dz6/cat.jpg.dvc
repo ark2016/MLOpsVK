@@ -1,0 +1,5 @@
+outs:
+- md5: 353b6cd476fe0bfca1265ab5cd57f792
+  size: 383582
+  hash: md5
+  path: cat.jpg

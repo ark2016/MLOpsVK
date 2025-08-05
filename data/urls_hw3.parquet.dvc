@@ -1,0 +1,5 @@
+outs:
+- md5: 483d6481be9ea274a7d034bcfec1be07
+  size: 41121101
+  hash: md5
+  path: urls_hw3.parquet

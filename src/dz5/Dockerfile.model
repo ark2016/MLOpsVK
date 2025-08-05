@@ -1,0 +1,21 @@
+FROM python:3.9-slim
+
+WORKDIR /app
+
+# системные зависимости (curl/ca-certificates для загрузки моделей)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        curl ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
+
+# Принудительно ставим numpy<2, torch‑cpu и transformers
+RUN pip install --no-cache-dir \
+        "numpy<2" \
+        torch==2.2.1 --index-url https://download.pytorch.org/whl/cpu && \
+    pip install --no-cache-dir \
+        transformers==4.40.1 sentencepiece fastapi uvicorn[standard]
+
+COPY src/dz5/model_service.py .
+COPY data/ru_ecomm_tree_category.json /app/ru_ecomm_tree_category.json
+
+EXPOSE 8001
+CMD ["uvicorn", "model_service:app", "--host", "0.0.0.0", "--port", "8001"]

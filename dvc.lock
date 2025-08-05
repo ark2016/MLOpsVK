@@ -1,0 +1,75 @@
+schema: '2.0'
+stages:
+  preprocess:
+    cmd: python scripts/preprocess.py data/mlops_url_dataset.csv data/processed_dataset.csv
+    deps:
+    - path: data/mlops_url_dataset.csv
+      hash: md5
+      md5: 2a50185e86ee0d90b1f2770c0280f5d3
+      size: 275351
+    - path: scripts/preprocess.py
+      hash: md5
+      md5: 2d8a6e2e50058de789a738bbbfe9f84d
+      size: 9035
+    outs:
+    - path: data/processed_dataset.csv
+      hash: md5
+      md5: f0d101abe8dbe3b8b259ec8e870b521a
+      size: 5023675
+  zero_shot:
+    cmd: python scripts/zero_shot.py data/processed_dataset.csv data/annotated_dataset.csv
+      data/ru_ecomm_tree_category.json
+    deps:
+    - path: data/processed_dataset.csv
+      hash: md5
+      md5: f0d101abe8dbe3b8b259ec8e870b521a
+      size: 5023675
+    - path: data/ru_ecomm_tree_category.json
+      hash: md5
+      md5: 7df19c528ae25bbbd8e09f8ad43ecbe1
+      size: 13125
+    - path: scripts/zero_shot.py
+      hash: md5
+      md5: 8f9670e3f67d892419c2f520a3cddafe
+      size: 3415
+    outs:
+    - path: data/annotated_dataset.csv
+      hash: md5
+      md5: fbcaff02981f8b9be6345b406a36c728
+      size: 5163186
+  train:
+    cmd: python scripts/train.py data/annotated_dataset.csv models/model.pkl
+    deps:
+    - path: data/annotated_dataset.csv
+      hash: md5
+      md5: fbcaff02981f8b9be6345b406a36c728
+      size: 5163186
+    - path: scripts/train.py
+      hash: md5
+      md5: b29a918057871db434ea30953748faa6
+      size: 4400
+    outs:
+    - path: models/model.pkl
+      hash: md5
+      md5: 73d402f545a7d7e587e985116e088a40
+      size: 16252124
+  validate:
+    cmd: python scripts/validate.py data/annotated_dataset.csv models/model.pkl results/validation.csv
+    deps:
+    - path: data/annotated_dataset.csv
+      hash: md5
+      md5: fbcaff02981f8b9be6345b406a36c728
+      size: 5163186
+    - path: models/model.pkl
+      hash: md5
+      md5: 73d402f545a7d7e587e985116e088a40
+      size: 16252124
+    - path: scripts/validate.py
+      hash: md5
+      md5: 009abb2aeedf73e8c8cbaf7141a61e13
+      size: 1333
+    outs:
+    - path: results/validation.csv
+      hash: md5
+      md5: e86b25b0052be94e346243e11469c369
+      size: 6041427

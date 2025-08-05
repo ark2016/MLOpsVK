@@ -1,147 +1,70 @@
-# MLOps A.Lebedev — URL→Parser → LLM Load-Balancer → GPU Classifier
+# MLops
 
-⚡ **TL;DR**
+## dz3
+Докер долго поднимается, нужно дождаться.
 
-```bash
-# 1. Создайте файл окружения с вашим API‑ключом Mistral:
-echo "MISTRAL_API_KEY=<your_key>" > .env
-
-# 2. Сборка и запуск сервисов:
-docker compose build --pull   # сперва один раз
-docker compose up -d          # затем можно перезапускать без сборки
-
-# 3. Проверка статуса (health‑check):
-# Parser       : http://localhost:7000/docs
-# Gateway      : http://localhost:7100/docs
-# Classifier   : http://localhost:7200/docs
-# Llama server : http://localhost:8080/health
+ping
+```
+Invoke-RestMethod -Method Get -Uri http://localhost:5000/health
 ```
 
-## 🛠️ Prerequisites
-
-* Ubuntu 22.04 LTS
-* Docker Engine & Docker Compose v2
-* Git
-* CUDA‑capable GPU (для локального Llama)
-* Mistral API key (free tier supported)
-
-## ⚙️ Setup
-
-1. Клонируйте репозиторий и перейдите в каталог проекта:
-
-```bash
-
-git clone <repo-url>
-cd mlops\_project\_a.lebedev
-
+test
 ```
-2. Создайте файл окружения:
-```bash
-echo "MISTRAL_API_KEY=your_key_here" > .env
+Invoke-RestMethod -Method Post -Uri http://localhost:5000/search/flat-index -Headers @{ "Content-Type" = "application/json" } -Body '{"url": "https://d.mradx.net/ecomimg/000/01/5e700ea85873.jpeg"}'
+```
+```
+Invoke-RestMethod -Method Post -Uri http://localhost:5000/search/hnsw-index -Headers @{ "Content-Type" = "application/json" } -Body '{"url": "https://d.mradx.net/ecomimg/000/01/5e700ea85873.jpeg"}'
 ```
 
-3. Сборка образов Docker:
-
-```bash
-
-docker compose build --pull
-
+## dz4 
+output of preprocessing
+`URL -> JSON`
 ```
-4. Запуск сервисов в фоне:
-```bash
-docker compose up -d
+https://mnogosna.ru/tipy-matrasov/proizvoditeli/luntek/micro-lk/matras-luntek-medium-hard-micro/140x180/
 ```
-
-## 🚀 Usage
-
-* **Parser** (HTML→Markdown):
-
-```bash
-
-curl -X POST [http://localhost:7000/parse](http://localhost:7000/parse)&#x20;
--H "Content-Type: application/json"&#x20;
--d '{"url":"[https://example.com"}](https://example.com%22})'
-
-```
-Возвращает JSON с полем `text_md`.
-
-- **LLM Gateway** (Markdown→LLM):
-```bash
-curl -X POST http://localhost:7100/chat \
-   -H "Content-Type: application/json" \
-   -d '{"messages":[{"role":"user","content":"<text_md>"}]}'
-```
-
-* **Classifier** (Text→Category):
-
-```bash
-
-curl -X POST [http://localhost:7200/predict](http://localhost:7200/predict)&#x20;
--H "Content-Type: application/json"&#x20;
--d '{"text":"<snippet>","top\_k":3}'c
-
-```
-
-- **Local Llama** (for direct access):
-```bash
-curl http://localhost:8080/health
+```json
+{
+  "title": "Матрас Luntek Medium Hard Micro v2",
+  "description": "Матрас Luntek Medium Hard Micro v2 – купить в Москве, цены в интернет-магазине «МногоСна».",
+  "features": [
+    "Арт. 3203-3421",
+    "Рейтинг 5.0",
+    "1 отзыв",
+    "40 вопросов",
+    "Купили 1 раз",
+    "Конструкция: Пружинный блок S2000",
+    "Количество пружин на спальное место: 2200 шт.",
+    "Количество пружин на кв.м: 1100 шт.",
+    "Жесткость верх: средняя",
+    "Жесткость низ: средняя",
+    "Макс. вес на одно спальное место: 170 кг",
+    "Высота матраса: 21 см",
+    "Гарантия: 7 лет",
+    "Бренд: Luntek, серия Micro",
+    "Состав слоев: съемный чехол, кокосовая койра, натуральный латекс, спанбонд, блок зональных независимых пружин, усиленный короб из ППУ с пружинами"
+  ],
+  "images": [
+    {"url": "https://mnogosna.ru/upload/iblock/7df/pjilz02lex6too3xhrgtgxhz4b3fzl3h/r/2x/Matras-Luntek-Medium-Hard-Micro.webp", "isPhoto": true},
+    {"url": "https://mnogosna.ru/upload/mpics/596/5rg2l117vvr46b779ia6dyf09q249jyi/r/2x/S2000-Blok-nezavisimykh-pruzhin-1100_min.webp", "isPhoto": true},
+    {"url": "https://mnogosna.ru/upload/mpics/bb7/rhvztoqx7gezzqig9aa1w8k3rmy45ukp/r/2x/Kokosovaya-koyra-3-sm_min.webp", "isPhoto": true},   
+    {"url": "https://mnogosna.ru/upload/mpics/157/ox5nkkc0aii2ocfdyxzt49ay6eved1u1/r/2x/Naturalnyy-lateks_1_min.webp", "isPhoto": true},     
+    {"url": "https://mnogosna.ru/upload/mpics/6a2/dnl75pb760jebzsger41l7odcv80yhy7/r/2x/kokos-i-nat.-lateks_min.webp", "isPhoto": true},     
+    {"url": "https://mnogosna.ru/upload/mpics/ba8/260xvqgsqgnvma2sn2ex388jz8v9mv9r/r/2x/korob03.webp", "isPhoto": true},
+    {"url": "https://mnogosna.ru/upload/iblock/fa5/r/2x/isqgd3usvj897w80fy2torpbn0z7qxh5.webp", "isPhoto": true},
+    {"url": "https://mnogosna.ru/upload/iblock/e36/fqdakpkuvtwboi5tgmu2g5y1mp2iy37p/r/2x/Matras-Luntek-Medium-Hard-Micro_2.webp", "isPhoto": true},
+    {"url": "https://mnogosna.ru/upload/iblock/838/r/2x/deq1xb825jvhj6rzzv5vj22iqa4f0f9u.webp", "isPhoto": true},
+    {"url": "https://mnogosna.ru/upload/iblock/b9b/cwpfnlgzcxbcn1ceo3q0lhxxn87sehns/r/2x/Matras-Luntek-Medium-Hard-Micro_2.webp", "isPhoto": true},
+    {"url": "https://mnogosna.ru/upload/iblock/43b/uvrg9bor12y5dp5frejbkkeq7ea0qd4j/r/2x/Matras-Luntek-Medium-Hard-Micro_2.webp", "isPhoto": true},
+    {"url": "https://mnogosna.ru/upload/mpics/6fd/mpeur1yzqhh6ropu42m5vp96v2k0ws8b/r/2x/matras-sredney-zhestkosti.webp", "isPhoto": true},   
+    {"url": "https://mnogosna.ru/upload/mpics/7d3/pgotv4knbdg3z3mx1tx6uj121uigu1hb/r/2x/banner_consultaciya_min.webp", "isPhoto": false}     
+  ]
+}
 ```
 
-## Predict class by URL
+### dvc repro
+для `dvc repro` необходим `python < 3.13` для работы с `sentencepiece`
 
-На данный момент **отдельного эндпоинта**, который принимал бы URL и возвращал категорию «в один вызов», нет. Вместо этого используется двухшаговый сценарий:
-
-1. **Извлечение текста**
-
-   ```bash
-   curl -s -X POST http://localhost:7000/parse \
-        -H "Content-Type: application/json" \
-        -d '{"url":"<URL>"}' \
-     | jq -r '.text_md' > page.md
-   ```
-
-2. **Классификация**
-
-   ```bash
-   curl -s -X POST http://localhost:7200/predict \
-        -H "Content-Type: application/json" \
-        -d "{\"text\":\"$(head -c 500 page.md)\",\"top_k\":1}" \
-     | jq -r '.prediction // .predictions[0]'
-   ```
-
-где `<URL>` — адрес страницы.
-
-
-
-## 📁 Project Structure
-
+### inference
+```cmd
+python scripts/inference.py data/new_data.csv results/predictions.csv
 ```
-.
-├── README.md
-├── classifier_service
-│   ├── main.py
-│   ├── ru_ecomm_tree_category.json
-│   └── ru_ecomm_tree_category.json.dvc
-├── docker
-│   ├── Dockerfile.classifier
-│   ├── Dockerfile.gateway
-│   ├── Dockerfile.llama_cpp
-│   └── Dockerfile.parser
-├── docker-compose.yml
-├── llm_gateway
-│   ├── main.py
-│   └── requirements.txt
-├── models
-│   ├── QVikhr-3-1.7B-Instruction-noreasoning.Q4_K_M.gguf
-│   └── QVikhr-3-1.7B-Instruction-noreasoning.Q4_K_M.gguf.dvc
-├── parser_service
-│   ├── main.py
-   └── requirements.txt
-├── res.log
-├── tests
-│   ├── run_integration_test.sh
-│   └── smoke_tests.py
-└── utils
-    └── preprocess.py
-```
-
