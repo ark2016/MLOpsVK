@@ -1,0 +1,4 @@
+# всегда LF, без BOM
+docker/Dockerfile* text eol=lf
+*.py               text eol=lf
+

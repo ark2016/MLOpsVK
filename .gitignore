@@ -1,0 +1,13 @@
+.env
+res.log
+scripts
+.dz3_env
+.dz4_env
+.venv
+.vit_env
+data
+docker_compose
+mlruns
+notebooks
+results
+src

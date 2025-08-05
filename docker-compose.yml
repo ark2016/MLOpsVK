@@ -1,0 +1,71 @@
+services:
+  llama:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.llama_cpp
+      args:
+       CUDA_ARCH: "75"
+
+    # ENTRYPOINT уже задан в Dockerfile.llama_cpp → здесь перечисляем
+    # ТОЛЬКО аргументы. Формат «command: [ … ]» — рекомендуемый
+    # для Compose-v2 и полностью исключает ошибку “invalid command line string”
+    # :contentReference[oaicite:0]{index=0}
+    command:
+      - "-m"
+      - "/models/QVikhr-3-1.7B-Instruction-noreasoning.Q4_K_M.gguf"
+      - "--host"
+      - "0.0.0.0"
+      - "-ngl"
+      - "40"
+      - "-c"
+      - "8192"
+      - "-b"
+      - "2048"
+      - "-np"
+      - "32"
+
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./models:/models
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  parser:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.parser
+    ports:
+      - "7000:7000"
+
+  gateway:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.gateway
+    environment:
+      - MISTRAL_API_KEY=${MISTRAL_API_KEY}
+    ports:
+      - "7100:7100"
+    depends_on:
+      - parser
+      - llama
+
+  classifier:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.classifier
+    ports:
+      - "7200:7200"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+ 

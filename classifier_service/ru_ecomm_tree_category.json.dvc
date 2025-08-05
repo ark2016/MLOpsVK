@@ -1,0 +1,5 @@
+outs:
+- md5: 7df19c528ae25bbbd8e09f8ad43ecbe1
+  size: 13125
+  hash: md5
+  path: ru_ecomm_tree_category.json

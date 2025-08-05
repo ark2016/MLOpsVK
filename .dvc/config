@@ -1,0 +1,5 @@
+[core]
+    remote = external-s3
+['remote "external-s3"']
+    url = s3://a.lebedev/product-labels
+    endpointurl = https://minio.v-efimov.tech
